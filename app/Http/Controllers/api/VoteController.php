@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use App\Models\Resolution;
 use App\Models\Vote;
 use App\Services\VoteService;
+use Illuminate\Support\Facades\Gate;
 
 class VoteController extends Controller
 {
@@ -21,18 +22,41 @@ class VoteController extends Controller
     {
         // $this->authorize('vote', $resolution);
 
-        return $this->service->vote(
-            auth()->user(),
-            $resolution,
-            $request->vote
-        );
+        Gate::authorize('vote', $resolution);
+
+        $validated = $request->validate([
+            'vote' => 'required|in:yes,no,abstain',
+        ]);
+
+        Vote::create([
+            'user_id' => auth()->id(),
+            'resolution_id' => $resolution->id,
+            'vote' => $validated['vote'],
+        ]);
+
+        return response()->json([
+            'message' => 'Szavazat rögzítve.'
+        ], 201);
     }
 
-    public function result(Resolution $resolution)
+    public function result(Resolution $resolution, VoteService $voteService)
     {
-        return $this->created(
-            $this->service->calculateResult($resolution),
-            "Szavazás eredmények"
+        return response()->json(
+            $voteService->calculateResult($resolution)
         );
+    
+        // return $this->service->vote(
+        //     auth()->user(),
+        //     $resolution,
+        //     $request->vote
+        // );
     }
+
+    // public function result(Resolution $resolution)
+    // {
+    //     return $this->created(
+    //         $this->service->calculateResult($resolution),
+    //         "Szavazás eredmények"
+    //     );
+    // }
 }
